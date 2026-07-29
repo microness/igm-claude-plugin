@@ -8,7 +8,7 @@ description: >
   처리해줘", "신규 로우데이터 확인해줘", "결과보고서 만들어줘", "NPS 요약 만들어줘",
   "이메일 초안 작성해줘", "/edu-report".
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # 강의평가 결과보고 파이프라인
@@ -37,49 +37,55 @@ metadata:
    값들을 이후 2~5단계 모든 산출물의 파일명·본문에 그대로 재사용한다.
    `references/folder-and-naming.md`의 자동 기재 규칙(수강대상/보고서 날짜 빈 값
    처리)을 적용한다.
-4. 로우데이터의 실제 응답 행 수(헤더 제외)를 세어 "응답 건수"로 기록해 둔다 —
-   3단계 검증 보고에 필요하다.
+4. `scripts/extract_raw.py`의 `extract_records(로우데이터_경로)`로 응답자 전원을
+   `(ID, 추천점수, 업무활용계획, 개선점, 좋았던점, 희망주제)` 튜플 리스트로
+   추출한다. **이 리스트가 2~3단계 전체의 유일한 데이터 출처다 — 이후 어떤
+   단계에서도 점수나 응답 텍스트를 사람이 다시 읽고 손으로 타이핑하지 않는다.**
+   `len(records)`를 "응답 건수"로 기록해 둔다 — 3단계 검증 보고에 필요하다.
 
 ## 2단계. 엑셀 집계
 
 `scripts/fill_excel_aggregate.py`의 `fill_excel_aggregate()`를 사용한다 (셀을
 대화식으로 하나씩 고치지 말 것 — 반드시 스크립트로 처리). 절차:
 
-1. 로우데이터의 문항① 점수(10~1점)별 응답 인원을 세어 `score_counts` 딕셔너리를
-   만든다.
-2. 문항②③④⑤ 각각의 응답을 빈 응답/공백 제외하고 리스트로 만든다 (정렬은
-   스크립트 내부에서 문장 길이 내림차순으로 자동 처리되므로 미리 정렬할 필요
-   없음).
-3. `fill_excel_aggregate(template_path=".../assets/엑셀집계_회사명_과정명_YYMMDD.xlsx", output_path="<루트>/2.강의평가결과(엑셀집계)/엑셀집계_<회사명>_<과정명>_<YYMMDD>.xlsx", header=..., score_counts=..., qualitative=...)`
+1. **점수·정성 응답을 손으로 옮겨 적지 않는다.** 1단계에서 만든 `records`를
+   `scripts/extract_raw.py`의 `score_counts_from_records(records)` /
+   `qualitative_from_records(records)`에 그대로 넘겨 `score_counts`/`qualitative`
+   인자를 만든다 (정렬은 스크립트 내부에서 문장 길이 내림차순으로 자동 처리).
+2. `fill_excel_aggregate(template_path=".../assets/엑셀집계_회사명_과정명_YYMMDD.xlsx", output_path="<루트>/2.강의평가결과(엑셀집계)/엑셀집계_<회사명>_<과정명>_<YYMMDD>.xlsx", header=..., score_counts=..., qualitative=...)`
    를 실행한다.
-4. `references/cell-map.md`를 참고해 수식 셀이 손상되지 않았는지 최종 확인한다
+3. `references/cell-map.md`를 참고해 수식 셀이 손상되지 않았는지 최종 확인한다
    (스크립트가 `assert_not_formula`로 이미 방어하지만, 파일을 열어 E13/G13/I13/T13/E8이
    여전히 `=`로 시작하는지 눈으로도 한 번 확인).
-5. 저장 전 정렬이 실제로 맞는지 검증한다 — 각 정성 문항 섹션의 응답이 위에서
+4. 저장 전 정렬이 실제로 맞는지 검증한다 — 각 정성 문항 섹션의 응답이 위에서
    아래로 문장 길이 내림차순인지 코드로 확인하고, 어긋나면 바로잡는다.
 
 ## 3단계. NPS 요약
 
 `scripts/fill_nps_summary.py`의 `fill_nps_summary()`를 사용한다. 절차:
 
-1. 로우데이터의 각 응답자를 `(ID, 추천점수, 업무활용계획, 개선점, 좋았던점, 희망주제)`
-   튜플 리스트로 만든다.
+1. `respondents` 인자에는 1단계에서 만든 `records`를 그대로 전달한다 — 응답자
+   데이터를 다시 타이핑하지 않는다.
 2. Promoter(9~10점) 중 가장 대표성 있는 코멘트 1건을 `promoter_highlight`로,
    Detractor(1~6점, 없으면 `None`)의 대표 코멘트를 `detractor_highlight`로 고른다 —
-   가장 구체적이고 서비스 개선에 참고가 될 만한 응답을 우선한다.
+   가장 구체적이고 서비스 개선에 참고가 될 만한 응답을 우선한다. 이 선택은
+   `records`에서 해당 id/텍스트를 그대로 가리키기만 하고, 원문을 다시 옮겨 적을
+   때도 `records`의 값을 복사해 쓴다.
 3. `fill_nps_summary(template_path=".../assets/NPS요약_회사명_과정명_YYMMDD.xlsx", output_path="<루트>/3.NPS요약본/NPS요약_<회사명>_<과정명>_<YYMMDD>.xlsx", course_info=..., respondents=..., promoter_highlight=..., detractor_highlight=...)`
    를 실행한다. 응답 인원이 33명을 넘거나 미만이어도 스크립트가 COUNTIFS/AVERAGE
    참조 범위를 자동 보정한다 (`references/cell-map.md` 참고).
-4. **검산**: 저장된 파일을 다시 열어(필요하면 `soffice --headless --convert-to
-   xlsx`로 재계산 라운드트립) 아래를 코드로 대조한다:
-   - Promoter+Passive+Detractor 인원 합계 == 전체 응답 인원(B14)
-   - NPS 스코어(B19) == (Promoter-Detractor)/전체인원×100 (직접 재계산해서 대조)
-   - 평균 만족도(B23) == 로우데이터 원점수의 산술평균
-   이상이 있으면 원인을 밝히고 수정한 뒤 다시 검산한다.
-5. `references/verification-report-format.md`에 정의된 형식 그대로 1~3단계 검증
-   결과를 채팅에 요약 보고한다. 문제가 없으면 "1~3단계 검증 완료, 이상 없음"으로
-   끝맺는다. 원인을 특정할 수 없거나 데이터 자체가 훼손된 것으로 의심되면 진행을
-   멈추고 알린다.
+4. **검산 — 반드시 `scripts/extract_raw.py`의 `verify_against_raw()`를 사용한다.**
+   저장된 엑셀집계/NPS요약 파일을 재계산 라운드트립(`soffice --headless
+   --convert-to xlsx`) 후, `verify_against_raw(raw_path=로우데이터_경로,
+   agg_path=재계산된_엑셀집계_경로, nps_path=재계산된_NPS요약_경로)`를 호출한다.
+   이 함수는 **로우데이터 원본을 처음부터 다시 읽어** 산출물과 대조하므로,
+   2~3단계 어딘가에서 값이 잘못 전달된 경우 반드시 잡아낸다 — 산출물끼리
+   서로 비교하는 방식(같은 오류를 공유해 "일치"로 잘못 통과함)은 절대 쓰지
+   않는다. `result["ok"]`가 `False`면 원인을 밝히고 수정한 뒤 다시 검산한다.
+5. `references/verification-report-format.md`에 정의된 형식 그대로, `verify_against_raw`
+   결과(`result["checks"]`)를 인용해 1~3단계 검증 결과를 채팅에 요약 보고한다.
+   문제가 없으면 "1~3단계 검증 완료, 이상 없음"으로 끝맺는다. 원인을 특정할 수
+   없거나 데이터 자체가 훼손된 것으로 의심되면 진행을 멈추고 알린다.
 
 ## 4단계. 결과보고서 작성 → 승인 대기
 
@@ -124,14 +130,28 @@ metadata:
   특정할 수 없거나 데이터 자체가 훼손된 것으로 의심되면 진행을 멈추고 알린다.
 - 모든 셀 조작은 `scripts/`의 함수를 통해서 하고, 대화식으로 셀 하나하나를 고치지
   않는다.
+- **로우데이터의 점수·정성 응답은 어떤 단계에서도 사람이 다시 손으로 타이핑하지
+  않는다.** 반드시 `scripts/extract_raw.py`의 `extract_records()`로 추출한 결과를
+  2~5단계 전체에서 그대로 재사용한다. 수기로 옮겨 적으면 오타가 나도 이후
+  단계들이 그 오타를 공유하게 되어, 산출물끼리만 비교하는 검증으로는 절대
+  걸러지지 않는다 — 실제로 이 문제가 한 번 발생한 적이 있다 (응답자 점수를
+  손으로 옮기다 7점을 9점으로 잘못 입력했고, 그때의 검증은 산출물끼리만
+  대조했기 때문에 통과해버렸다). 그래서 3단계 검산은 항상 로우데이터 원본을
+  그 자리에서 다시 읽어 대조하는 `verify_against_raw()`를 통해서만 한다.
 - 연결된 폴더 바깥의 경로에는 접근하지 않는다 (`references/folder-and-naming.md`).
 
 ## 참고 자료
 
 - `references/cell-map.md` — 입력 셀 vs 수식 셀 전체 매핑
 - `references/category-rules.md` — 결과보고서 5장 정성 피드백 카테고리 분류 규칙
-- `references/verification-report-format.md` — 3단계 후 채팅 검증 보고 형식과 대조 코드 예시
+- `references/verification-report-format.md` — 3단계 후 채팅 검증 보고 형식과
+  `verify_against_raw()` 사용법
 - `references/folder-and-naming.md` — 폴더 구조/접근 범위/파일명 규칙
+- `scripts/extract_raw.py` — 로우데이터에서 `records`/`score_counts`/`qualitative`를
+  코드로 추출하고(`extract_records`, `score_counts_from_records`,
+  `qualitative_from_records`), 저장된 산출물을 로우데이터 원본과 독립적으로
+  재대조하는(`verify_against_raw`) 함수. **2~3단계는 반드시 이 파일을 거쳐야
+  한다 — 값을 직접 타이핑해 스크립트 인자를 만들지 않는다.**
 - `scripts/common.py`, `scripts/fill_excel_aggregate.py`, `scripts/fill_nps_summary.py`,
   `scripts/make_charts.py` — 실제 데이터 채우기/차트 생성 스크립트 (그대로 import해서
   쓰거나, 그 차수 데이터에 맞게 값만 바꿔 실행)
