@@ -1,0 +1,14 @@
+{
+  "name": "igm-edu-report-pipeline-marketplace",
+  "owner": {
+    "name": "IGM"
+  },
+  "plugins": [
+    {
+      "name": "igm-edu-report-pipeline",
+      "displayName": "IGM 강의평가 결과보고 파이프라인",
+      "source": "./igm-edu-report-pipeline",
+      "description": "강의평가 로우데이터를 엑셀 집계·NPS 요약·결과보고서(docx/pdf)·전사 이메일 초안까지 자동 생성하는 파이프라인. /edu-report로 실행하며, Gmail 커넥터가 필요합니다."
+    }
+  ]
+}

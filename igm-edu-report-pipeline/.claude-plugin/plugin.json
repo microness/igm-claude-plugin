@@ -1,0 +1,9 @@
+{
+  "name": "igm-edu-report-pipeline",
+  "version": "0.1.0",
+  "description": "강의평가 결과(로우데이터)를 엑셀 집계·NPS 요약·결과보고서(docx/pdf)·전사 이메일 초안까지 자동으로 만들어주는 파이프라인. 로컬 폴더의 신규 로우데이터를 감지해 검산을 거쳐 승인 관문 2곳(결과보고서, 이메일초안)을 통과한 뒤 Gmail 임시보관함에 초안을 저장합니다.",
+  "author": {
+    "name": "IGM"
+  },
+  "keywords": ["education", "training", "survey", "nps", "report", "korean"]
+}
